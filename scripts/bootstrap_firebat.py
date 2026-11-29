@@ -4,14 +4,16 @@ import json
 import os
 from pathlib import Path
 
-from app.models.database import Base, engine
-from app.services.rag_indexer import get_index_stats, rebuild_rag_index
+from app.models.database import DATABASE_URL, Base, engine
+from app.services.rag_indexer import get_chroma_db_path, get_index_stats, rebuild_rag_index
 
 
 def main() -> None:
-    database_url = os.getenv("DATABASE_URL", "sqlite:////app/data/agent_os.db")
-    chroma_path = Path(os.getenv("RAG_CHROMA_PATH", "/app/data/chroma"))
-    chroma_path.mkdir(parents=True, exist_ok=True)
+    # Use the same resolved defaults as the application so the bootstrap works
+    # both in the container (paths set explicitly by compose) and in a local
+    # checkout (./agent_os.db and ./data/chroma).
+    database_url = DATABASE_URL
+    chroma_path = Path(get_chroma_db_path())
 
     if database_url.startswith("sqlite:///"):
         database_path = Path(database_url.removeprefix("sqlite:///")).resolve()

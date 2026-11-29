@@ -2,23 +2,24 @@
 
 ## Project identity
 
-Guided Agent OS is a reusable, form-driven controlled agent platform. It validates structured intake, asks clarification questions, normalizes input, persists runs, retrieves local knowledge through ChromaDB, generates grounded answers through an optional local OpenAI-compatible model, creates planned-only tool/API plans, and routes sensitive work to human review.
+Guided Agent OS is a reusable, form-driven controlled agent platform. It validates structured intake, asks clarification questions, normalizes input, persists runs, retrieves local knowledge through ChromaDB, generates grounded answers through an optional local OpenAI-compatible model, creates deterministic tool plans, and routes sensitive work to human review. Only after explicit, digest-bound human approval can the backend execute one of two repository-owned, allowlisted, read-only fixture tools (`legacy_db_lookup`, `policy_lookup`).
 
-The platform does **not** execute SQL, tools, external APIs, account actions, payments, submissions, email, or destructive operations. Do not overstate planned output as real execution.
+The platform does **not** execute SQL, unregistered or per-run unauthorized tools, write/destructive tools, external APIs, account actions, payments, submissions, or email. The LLM never invokes tools directly. Do not overstate planned output or fixture lookups as real customer-system execution.
 
 ## Current implemented scope
 
-- FastAPI API server
+- FastAPI API server and browser Operator Workspace
 - Freelance, public-enterprise, and controlled-RAG templates
-- SQLite/SQLAlchemy run persistence
+- SQLite/SQLAlchemy run persistence with append-only audit events and run evidence bundles
 - deterministic normalization and clarification
-- LangGraph controlled workflow
+- LangGraph controlled workflow selected by template `execution_profile`
 - local Markdown knowledge base and persistent ChromaDB index
-- deterministic local embeddings
+- multilingual SentenceTransformers embeddings (deterministic hash embeddings are for tests only)
 - optional Ollama/OpenAI-compatible grounded answer generation
 - graceful retrieval-only fallback when the model is unavailable
-- planned-only tool/API recommendations
-- guarded human approve/reject status transitions
+- deterministic tool planning with risk/policy-based human-review routing
+- approval-gated execution of two allowlisted read-only fixture tools with strict per-tool parameter contracts
+- guarded human approve/reject decisions bound to reviewer identity and the reviewed execution-input digest
 
 Keep README, API descriptions, tests, and deployment reports aligned with this actual scope.
 
@@ -54,7 +55,7 @@ Container or deployment changes must additionally prove:
 
 - Never commit `.env`, `.env.firebat`, credentials, API keys, private data, database files, ChromaDB state, or model artifacts.
 - Do not add automatic email, applications, payments, crawling, posting, account actions, direct SQL execution, or tool execution unless explicitly authorized as a separate scoped task.
-- Human approval changes status only; it does not secretly execute a planned action.
+- Human approval executes only the exact reviewed read-only tool call bound to the reviewed execution-input digest; it never executes anything beyond that reviewed input. When no tool is planned, approval changes status only.
 - Do not delete persistent volumes or reset user data without explicit authorization.
 - Do not claim Ollama, GPU inference, external integrations, or tool execution were validated unless they were actually exercised.
 

@@ -1,9 +1,12 @@
-fastapi>=0.104.0
-uvicorn[standard]>=0.24.0
-pydantic>=2.5.0
-sqlalchemy>=2.0.0
-langgraph>=0.1.0
-python-dotenv>=1.0.0
-chromadb>=0.4.0
-requests>=2.31.0
-sentence-transformers>=3.0.0
+# Python 3.11 (the version used by CI and the container image).
+# Upper bounds stop the next major release from being picked up silently;
+# raise them deliberately after the test suite passes on the new major.
+fastapi>=0.104.0,<1.0
+uvicorn[standard]>=0.24.0,<1.0
+pydantic>=2.5.0,<3.0
+sqlalchemy>=2.0.0,<3.0
+langgraph>=0.1.0,<2.0
+python-dotenv>=1.0.0,<2.0
+chromadb>=0.4.0,<2.0
+requests>=2.31.0,<3.0
+sentence-transformers>=3.0.0,<7.0

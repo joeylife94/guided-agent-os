@@ -8,7 +8,7 @@ Guided Agent OS is a FastAPI application backed by a LangGraph workflow graph, r
 
 The architecture is intentionally template-driven. A registered template supplies its intake contract and an explicit `execution_profile`; the core workflow selects capabilities from that profile instead of special-casing a literal agent type.
 
-Proof v1.0 and destinations D1/D2/D3 remain accepted/frozen. D4 is the current reuse destination and must preserve all accepted approval, digest-binding, allowlist, provenance, persistence, and fallback boundaries.
+Proof v1.0 and destinations D1–D6 are accepted at their documented bounded pilot levels (see [`GUIDED_AGENT_OS_MASTER.md`](../GUIDED_AGENT_OS_MASTER.md)). Any change must preserve all accepted approval, digest-binding, reviewer-identity, allowlist, provenance, persistence, and fallback boundaries.
 
 ---
 
@@ -16,25 +16,35 @@ Proof v1.0 and destinations D1/D2/D3 remain accepted/frozen. D4 is the current r
 
 ```text
 app/
+  main.py                    # FastAPI app, /health, /version, Operator Workspace at /
+  operator_ui.py             # dependency-free browser Operator Workspace
+  operator_evidence_ui.py    # retrieval provenance / run evidence panels
+  operator_rejection_rationale_ui.py  # rejection rationale panel (composed page served at /)
   agents/
-    workflow.py          # shared LangGraph nodes and profile-based routing
+    workflow.py              # shared LangGraph nodes and profile-based routing
   api/
-    routes.py            # HTTP API, template lookup, persistence and operator surfaces
-  models/                # SQLAlchemy persistence models/session
-  schemas/               # request/response contracts
+    routes.py                # agent runs, approve/reject, audit events, evidence, recovery
+    rag_routes.py            # RAG index rebuild, query, grounded answer
+  models/                    # SQLAlchemy session + AgentRun / RunAuditEvent / ActionDraft
+  schemas/                   # request/response contracts
   services/
-    validation.py
-    clarification.py
-    normalization.py
-    rag_answerer.py
-    local_llm.py
-    tool_registry.py
-    tool_executor.py
-    policy.py
+    validation.py            # required-field validation
+    clarification.py         # clarification questions for missing context
+    normalization.py         # deterministic normalization
+    rag_document_loader.py   # Markdown loading and chunking
+    rag_embeddings.py        # SentenceTransformers provider (+ hash provider for tests)
+    rag_indexer.py           # persistent ChromaDB collections with embedding metadata
+    rag_retriever.py         # retrieval with index/provider compatibility check
+    rag_answerer.py          # grounded answer + citations, retrieval-only fallback
+    local_llm.py             # OpenAI-compatible local LLM client
+    tool_plan_generator.py   # deterministic tool plan + human-review routing
+    tool_executor.py         # tool registry, read-only allowlist, parameter contracts
+    proof_evaluator.py       # fixed Proof evaluation suite
   templates/
-    freelance.py
-    public_enterprise_ai.py
-    controlled_rag_agent.py
+    freelance.py             # intake_only profile
+    public_enterprise_ai.py  # controlled_rag profile
+    controlled_rag_agent.py  # controlled_rag profile
+  knowledge/                 # Markdown knowledge: domain/, policies/, tools/
 ```
 
 The exact file set evolves, but the architectural rule is stable: template-specific identity/configuration belongs in the template registry; reusable execution behavior belongs in shared workflow/services.
@@ -80,7 +90,9 @@ Conditional LangGraph routing uses the validated execution profile after normali
 - controlled profile → reusable controlled RAG path;
 - invalid/incomplete profile → fail closed with an error/bounded terminal state.
 
-The same generic controlled nodes are reused regardless of the template name. D4-01 acceptance requires a distinct test configuration to traverse that route without another hard-coded agent-type branch.
+The same generic controlled nodes are reused regardless of the template name. Two registered templates (`controlled_rag_agent`, `public_enterprise_ai`) use the controlled profile, and tests also exercise a distinct test configuration to prove the route has no hard-coded agent-type branch.
+
+Routing in this project is rule-based (validation result, execution profile, risk/policy). It is not a cost-based or model-selection router.
 
 ---
 
@@ -96,7 +108,11 @@ Generation does not execute tools directly. The accepted control boundary remain
 6. Only registered, allowed, read-only tools are executable in the current envelope.
 7. Result, decision, audit, and retrieval/model provenance are persisted and correlated to the run.
 
-D4 changes routing/configuration reuse; it does not broaden authority.
+Human review is required when the normalized risk level or template policy is sensitive (`internal`, `restricted`, `high`, `critical`, `sensitive`), when the request implies internal system access, or when retrieved context is insufficient.
+
+Approve/reject decisions are bound to a reviewer identity (D5). The registry holds exactly two repository-owned read-only fixture tools, `legacy_db_lookup` (`record_id`) and `policy_lookup` (`policy_id`); each run's allowlist decides which one it may use, and registration alone grants nothing (D6).
+
+Template reuse (D4), reviewer identity binding (D5), and the second read-only tool (D6) do not broaden authority beyond approval-gated read-only fixture lookups.
 
 ---
 
@@ -112,7 +128,7 @@ The runtime preserves:
 - a clearly distinguishable unavailable-model fallback;
 - no cloud-model or HTTP-stub substitution presented as local positive inference.
 
-D4 must preserve these semantics for the existing controlled template. Reusability does not generalize the D3 model-quality or production-serving claim.
+Every controlled template must preserve these semantics. Reusability does not generalize the D3 model-quality or production-serving claim.
 
 ---
 
@@ -124,9 +140,9 @@ The original intake remains distinct from derived normalized, retrieval, model, 
 
 ---
 
-## D4 Reuse Boundary
+## Template Reuse Boundary (D4)
 
-D4-01 proves that workflow capability selection is configuration-owned and fail-closed. Full D4 destination acceptance requires at least two materially distinct **registered** templates to use the same generic controlled architecture through configuration while their template-specific intake/policy configuration remains distinct.
+D4-01 proved that workflow capability selection is configuration-owned and fail-closed. D4 acceptance required at least two materially distinct **registered** templates to use the same generic controlled architecture through configuration while their template-specific intake/policy configuration remains distinct; `controlled_rag_agent` and `public_enterprise_ai` fill that role.
 
 A second template should reuse existing repository-owned public/synthetic-safe knowledge and deterministic read-only fixtures wherever possible. Adding another template merely to increase count is not an architectural goal.
 
